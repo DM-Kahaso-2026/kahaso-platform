@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" fill="none">
+  <!-- Favicon: sky brackets + mid-tone bars, legible on both light and dark tabs. -->
+  <rect x="3" y="3" width="5" height="42" fill="#1A8FCC"/>
+  <rect x="3" y="3" width="11" height="5" fill="#1A8FCC"/>
+  <rect x="3" y="40" width="11" height="5" fill="#1A8FCC"/>
+  <rect x="40" y="3" width="5" height="42" fill="#1A8FCC" opacity=".4"/>
+  <rect x="34" y="3" width="11" height="5" fill="#1A8FCC" opacity=".4"/>
+  <rect x="34" y="40" width="11" height="5" fill="#1A8FCC" opacity=".4"/>
+  <rect x="16" y="11" width="16" height="7" fill="#5E7B94"/>
+  <rect x="16" y="21" width="11" height="7" fill="#5E7B94" opacity=".6"/>
+  <rect x="16" y="31" width="6" height="7" fill="#5E7B94" opacity=".35"/>
+</svg>

@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kahaso Platform — architecture walkthrough</title>
+<meta name="description" content="Multi-tenant automation platform for MSPs on Microsoft 365, Entra ID and Intune. Architecture, security design and honest module status.">
+<link rel="icon" href="kahaso-favicon.svg" type="image/svg+xml">
+<style>
+:root {
+  --bg: #E8EEF5;
+  --surf: #FFFFFF;
+  --surf-2: #F5F8FB;
+  --border: rgba(23, 43, 77, 0.12);
+  --text: #1B2B3C;
+  --text-2: #3D5166;
+  --accent: #1A8FCC;
+  --accent-ink: #0F6E9E;
+  --accent-pale: rgba(26, 143, 204, 0.08);
+  --success: #1A7339;
+  --success-bg: rgba(26, 115, 57, 0.10);
+  --warn: #815B00;
+  --warn-bg: rgba(129, 91, 0, 0.10);
+  --danger: #A82020;
+  --danger-bg: rgba(168, 32, 32, 0.10);
+  --mermaid: default;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141D28;
+    --surf: #1C2B3A;
+    --surf-2: #253548;
+    --border: #31465E;
+    --text: #EDF1F5;
+    --text-2: #C7D3DE;
+    --accent: #38B6FF;
+    --accent-ink: #52BDFF;
+    --accent-pale: rgba(56, 182, 255, 0.10);
+    --success: #6FBE7F;
+    --success-bg: rgba(111, 190, 127, 0.14);
+    --warn: #E8B84B;
+    --warn-bg: rgba(232, 184, 75, 0.14);
+    --danger: #F87171;
+    --danger-bg: rgba(248, 113, 113, 0.14);
+  }
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.65 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  letter-spacing: -0.005em;
+}
+.wrap { max-width: 860px; margin: 0 auto; padding: 0 20px 96px; }
+
+/* ---- hero ---- */
+header { padding: 72px 0 40px; }
+.mark { width: 40px; height: 40px; display: block; margin-bottom: 24px; }
+h1 { font-size: clamp(32px, 6vw, 46px); line-height: 1.1; letter-spacing: -0.03em; margin: 0 0 14px; font-weight: 700; }
+.lede { font-size: clamp(17px, 2.4vw, 20px); color: var(--text-2); margin: 0 0 24px; max-width: 44ch; }
+.status {
+  display: inline-block; padding: 12px 16px; border-left: 3px solid var(--accent);
+  background: var(--accent-pale); font-size: 14.5px; color: var(--text-2); max-width: 62ch;
+}
+.status b { color: var(--text); font-weight: 600; }
+.links { margin-top: 28px; display: flex; flex-wrap: wrap; gap: 10px; }
+.btn {
+  display: inline-block; padding: 9px 18px; border-radius: 999px; text-decoration: none;
+  font-size: 14px; font-weight: 600; border: 1px solid var(--border); color: var(--text);
+  background: var(--surf); transition: border-color .2s, color .2s;
+}
+.btn:hover { border-color: var(--accent); color: var(--accent-ink); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+@media (prefers-color-scheme: dark) { .btn.primary { color: #141D28; } }
+
+/* ---- structure ---- */
+section { padding-top: 56px; }
+h2 {
+  font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--accent-ink); margin: 0 0 20px; padding-bottom: 10px; border-bottom: 1px solid var(--border);
+}
+h3 { font-size: 19px; letter-spacing: -0.02em; margin: 0 0 8px; font-weight: 650; }
+p { margin: 0 0 14px; color: var(--text-2); }
+p.tight { margin-bottom: 0; }
+strong { color: var(--text); font-weight: 600; }
+a { color: var(--accent-ink); }
+code {
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+  font-size: 0.88em; background: var(--surf-2); border: 1px solid var(--border);
+  border-radius: 3px; padding: 1px 5px;
+}
+pre {
+  background: var(--surf-2); border: 1px solid var(--border); padding: 14px 16px;
+  overflow-x: auto; font-size: 13px; line-height: 1.6; margin: 0 0 14px;
+}
+pre code { background: none; border: 0; padding: 0; font-size: inherit; }
+
+/* ---- cards ---- */
+.card { background: var(--surf); border: 1px solid var(--border); padding: 22px 24px; margin-bottom: 3px; }
+.card:first-of-type { border-top-left-radius: 2px; border-top-right-radius: 2px; }
+
+/* ---- diagram ---- */
+.diagram {
+  background: var(--surf); border: 1px solid var(--border);
+  padding: 20px; overflow-x: auto; text-align: center;
+}
+.diagram svg { max-width: 100%; height: auto; }
+
+/* ---- tables ---- */
+.scroll { overflow-x: auto; border: 1px solid var(--border); background: var(--surf); }
+table { border-collapse: collapse; width: 100%; font-size: 14.5px; min-width: 460px; }
+th, td { text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-2); font-weight: 600; }
+tr:last-child td { border-bottom: 0; }
+td:first-child { font-weight: 600; white-space: nowrap; }
+td.desc { color: var(--text-2); }
+
+.chip {
+  display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 11.5px;
+  font-weight: 700; letter-spacing: 0.04em; white-space: nowrap;
+}
+.chip.live { background: var(--success-bg); color: var(--success); }
+.chip.partial { background: var(--warn-bg); color: var(--warn); }
+.chip.planned { background: var(--danger-bg); color: var(--danger); }
+
+/* ---- stats ---- */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 3px; }
+.stat { background: var(--surf); border: 1px solid var(--border); padding: 18px 16px; }
+.stat b { display: block; font-size: 26px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; }
+.stat span { font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-2); }
+
+footer {
+  margin-top: 72px; padding-top: 24px; border-top: 1px solid var(--border);
+  font-size: 13.5px; color: var(--text-2);
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <img class="mark" src="kahaso-mark-dark.svg" alt="">
+  <h1>Kahaso Platform</h1>
+  <p class="lede">Multi-tenant automation platform for MSPs running Microsoft&nbsp;365, Entra&nbsp;ID and Intune.</p>
+  <div class="status">
+    <b>Where it actually is:</b> production infrastructure, deployed and operating on Azure.
+    Two of four modules working end-to-end against a live M365 tenant. Pre-first-client —
+    every claim on this page is scoped to what runs today.
+  </div>
+  <div class="links">
+    <a class="btn primary" href="https://github.com/DM-Kahaso-2026/kahaso-platform">README on GitHub</a>
+  </div>
+</header>
+
+<section>
+  <h2>What it does</h2>
+  <p>An MSP technician opens the client portal and submits a request — offboard a departing staff member, onboard a new starter. The portal validates it server-side, signs it, and posts it as an HMAC-signed webhook to a self-hosted n8n instance on a private Azure VM.</p>
+  <p>A data-driven router looks the request up in a catalog table and dispatches it to the right module handler. The handler resolves the target identity across both the cloud and on-prem planes, then fans out to capability sub-workflows that call Microsoft Graph, run app-only Exchange Online PowerShell through an Azure Automation runbook, and execute signed PowerShell against on-prem Active Directory via an RMM agent — with no inbound firewall rule on the client's network.</p>
+  <p>Every run reduces to a single success / partial / failed outcome, writes one audit row plus per-step detail, notifies the requester in plain English, and increments a usage meter for billing.</p>
+</section>
+
+<section>
+  <h2>Architecture</h2>
+  <div class="diagram">
+    <pre class="mermaid">
+flowchart TB
+    subgraph client["Client tenant"]
+        graph_api["Microsoft Graph"]
+        exo["Exchange Online"]
+        ad["On-prem Active Directory"]
+    end
+
+    portal["Client portal<br/><i>Next.js 16 · public</i>"]
+    admin["Operator console<br/><i>Next.js 16 · VPN-only</i>"]
+
+    portal -->|"HMAC-signed webhook"| verify
+
+    subgraph n8n["Automation VM — no public IP"]
+        verify["Verify request<br/><i>5-lane fail-closed</i>"]
+        router["Router<br/><i>catalog lookup, not a switch</i>"]
+        handler["Module handler<br/><i>6-stage spine</i>"]
+        subs["Capability sub-workflows<br/><i>uniform envelope</i>"]
+        reduce["Reduce · audit · notify · meter"]
+
+        verify --> router --> handler --> subs --> reduce
+    end
+
+    subs --> graph_api
+    subs -->|"Automation runbook"| exo
+    subs -->|"RMM agent, outbound-only"| ad
+
+    pg[("PostgreSQL 16<br/><i>8 least-priv roles</i>")]
+    kv["Key Vault<br/><i>one per client</i>"]
+
+    router -.->|"read-only role"| pg
+    reduce -.-> pg
+    portal -.->|"EXECUTE-only on gated functions"| pg
+    admin -.-> pg
+    subs -.->|"managed identity"| kv
+    </pre>
+  </div>
+</section>
+
+<section>
+  <h2>Module status</h2>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>Module</th><th>State</th><th>Detail</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>User Offboarding</td>
+          <td><span class="chip live">Live</span></td>
+          <td class="desc">Blocks sign-in, revokes sessions and MFA methods, strips licences by SKU, removes cloud groups via Graph <code>$batch</code> and sweeps on-prem security groups, converts the mailbox and clears forwarding, handles OneDrive delete / leave / migrate.</td>
+        </tr>
+        <tr>
+          <td>User Onboarding</td>
+          <td><span class="chip partial">Built</span></td>
+          <td class="desc">Cloud path validated; hybrid path proven live in sequence — create AD user, add groups, force directory sync, poll for Entra arrival. Not currently submittable in production; tracked, not hidden.</td>
+        </tr>
+        <tr>
+          <td>Mailbox &amp; Calendar</td>
+          <td><span class="chip partial">Partial</span></td>
+          <td class="desc">Mailbox handover is live — forward-to, grant inbox access, stop forwarding. The standalone calendar-delegation verbs are not built.</td>
+        </tr>
+        <tr>
+          <td>Device Deployment</td>
+          <td><span class="chip planned">Designed</span></td>
+          <td class="desc">Graph permissions consented; the Intune / Autopilot sub-workflow is not written.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p style="margin-top:16px">Modules that aren't built are flagged <code>coming_soon</code> in the database, so the portal doesn't render a card that dead-ends. That flag shipped as its own migration — the UI lying to a client is a defect, not a cosmetic issue.</p>
+  <p class="tight"><strong>Also shipped and live:</strong> emergency account lock, scheduled tenant-directory sync, module-profile verification with a <code>draft → verifying → verified → failed</code> state machine, and platform health / version probes.</p>
+</section>
+
+<section>
+  <h2>Engineering highlights</h2>
+
+  <div class="card">
+    <h3>Fail-closed webhook ingress</h3>
+    <p>Five lanes, in this order, and the order is the design: decode and parse → reject outside a ±5-minute timestamp window → <strong>constant-time HMAC compare before any database lookup</strong> → insert a nonce and treat the unique-violation as a replay → <em>only then</em> resolve the client.</p>
+    <p>The MAC covers the exact base64 string that was transmitted, so the bytes signed are the bytes sent — no raw-body versus re-serialisation ambiguity.</p>
+    <p class="tight">Two weaknesses were named in the project's own design review — an unauthenticated database read on attacker-controlled input, and no replay guard — documented as known constraints, then closed by this redesign. Verifying before the lookup closes the first; the nonce table closes the second.</p>
+  </div>
+
+  <div class="card">
+    <h3>Data-driven module routing</h3>
+    <p>The router is a <code>SELECT</code> against a catalog table, not a switch node. Adding a module is a database row plus a JSONB form schema — no workflow edit, no redeploy.</p>
+    <p>The lookup uses a scalar subquery deliberately. A plain <code>WHERE</code> returning zero rows emits no item at all, which would leave the 404 branch unreachable and an unknown action type silently doing nothing. The subquery always emits one item, possibly null, so the not-found path stays live.</p>
+    <p class="tight">Form schemas are declarative only — never store or <code>eval</code> executable logic in them. Widgets and guards are string identifiers resolved against a code-side registry, and guards always execute server-side.</p>
+  </div>
+
+  <div class="card">
+    <h3>Capability envelope and a generic reducer</h3>
+    <p>Every sub-workflow returns the same shape: <code>{ block, attempted, success, events[] }</code>. One reducer folds N envelopes into an outcome with no per-block back-references anywhere in it:</p>
+<pre><code>if      (attempted.length === 0) outcome = 'success';  // nothing declared
+else if (failed.length    === 0) outcome = 'success';
+else if (succeeded.length === 0) outcome = 'failed';
+else                             outcome = 'partial';</code></pre>
+    <p class="tight">That's the extensibility guarantee: a new capability drops into a reserved lane and wires into the existing merge. It adds a lane, not a rewrite.</p>
+  </div>
+
+  <div class="card">
+    <h3>Multi-plane identity reconciliation</h3>
+    <p>A hybrid client's unsynced, on-prem-only account is invisible to Graph. So a Graph 404 alone must never cancel a declared on-prem disable.</p>
+    <p class="tight">One lookup fetches the sync state and on-prem attributes together. The submitted form flags express <em>intent</em>; discovery confirms <em>actionability</em>; the run aborts as not-found only when no declared plane is actionable. Getting this backwards means a departing employee keeps a working domain account after the system reports success.</p>
+  </div>
+
+  <div class="card">
+    <h3>The false-green rule</h3>
+    <p>Any operation that completes asynchronously decides <code>success</code> <strong>only</strong> from a polled terminal state, with an elapsed-time and iteration backstop.</p>
+    <p class="tight">Recording success at submit time produces audit rows and client notifications claiming work that has not completed, and may never complete. Poll for the terminal state, cap the poll, and fail loudly when the cap is hit.</p>
+  </div>
+
+  <div class="card">
+    <h3>Gated migration pipeline</h3>
+    <p>Three stages, on every pull request:</p>
+    <p><strong>Scratch</strong> — all migrations replay onto a fresh container from empty. Not just the new one; a migration that only works against the current production shape is a migration that can't rebuild the database.</p>
+    <p><strong>Gate</strong> — a required human reviewer, and the job is <em>dynamically renamed</em> when a destructive migration is pending, so the approver sees the list before approving rather than after.</p>
+    <p><strong>Apply</strong> — <code>pg_dump</code> first, apply over a local socket, then assert an <strong>ownership invariant</strong>: zero user-schema objects may be owned by the superuser that runs migrations. Anything it accidentally leaves owning is a silent privilege escalation, so migrations re-own explicitly and the pipeline fails if one forgets.</p>
+    <p class="tight">Config deploys get the same treatment: <code>nginx -t</code> must pass before any reload, and on failure the timestamped backup is restored <em>and re-tested</em> — rollback is verified, not assumed.</p>
+  </div>
+
+  <div class="card">
+    <h3>Least privilege, then verified</h3>
+    <p>Eight PostgreSQL roles. The bootstrap superusers are reachable over the local socket only — not over the network at all. The portal's role holds <code>EXECUTE</code>-only on membership-gated <code>SECURITY DEFINER</code> functions and <strong>zero table grants</strong>.</p>
+    <p>That makes the tenant wall a database function rather than application code. A forged client id produces an empty membership join and returns zero rows — fail-closed by construction, with nothing for an application bug to get wrong. <code>pg_hba.conf</code> is per-role and per-source with no wildcard line and no <code>trust</code>.</p>
+    <p class="tight">The same standard was then applied to Azure. A control-plane audit of the automation VM's managed identity found six over-grants — vault access it didn't need, plus <code>Contributor</code> and <code>User Access Administrator</code> on two resource groups. All six were removed; what's left is secrets-read on one vault, blob-read on one storage account, and machine-scoped access at the client.</p>
+  </div>
+
+  <div class="card">
+    <h3>Management plane off the internet</h3>
+    <p>The automation VM has no public IP. The operator console and the VPN admin surface are reachable only from the management VPN and return <code>403</code> from anywhere else — the health check treats that 403 as a pass, because it proves the access control is enforcing.</p>
+    <p>Client tenants expose nothing inbound: the on-prem agents are outbound-only. There is no listener port and no SSH from the platform into a client network.</p>
+    <p class="tight">CI runs on a self-hosted runner inside the VNet. Deploys are <code>git archive</code> → <code>scp</code> → build on the target host. Secrets are pulled at deploy time by the <em>target machine's own managed identity</em>, which only works from inside Azure — which is exactly why the runner lives there. The only credential GitHub holds is an SSH key.</p>
+  </div>
+
+  <div class="card">
+    <h3>Metering that internal complexity can't inflate</h3>
+    <p class="tight">Usage increments once per submission, weighted by action type, on the success path only, after the audit write. A handler must never compute usage from how many sub-workflows happened to run — otherwise refactoring a module changes the bill.</p>
+  </div>
+</section>
+
+<section>
+  <h2>Two debugging notes</h2>
+  <div class="card">
+    <h3>Case-insensitive variables ate the payload</h3>
+    <p class="tight">PowerShell variable names are case-insensitive, so a script parameter named <code>$Payload</code> silently clobbered the <code>$payload</code> reporting hashtable that every script in the library builds. Every field read after that point returned <code>$null</code>. It was misdiagnosed as an agent delivery fault for two sessions before the collision was spotted. The fix was a rename; the lesson was that "the data never arrived" and "the data arrived and was overwritten" look identical from the far end.</p>
+  </div>
+  <div class="card">
+    <h3>A passing test that encoded an assumption</h3>
+    <p class="tight">The RMM agent injects a script parameter's <code>default</code>, not its <code>value</code>, when the two differ — the opposite of the documented assumption. An earlier end-to-end test never caught it because the convention at the time always set the two equal. A passing test can encode an assumption instead of checking it.</p>
+  </div>
+</section>
+
+<section>
+  <h2>Stack</h2>
+  <div class="scroll">
+    <table>
+      <tbody>
+        <tr><td>Apps</td><td class="desc">TypeScript, Next.js 16 (App Router), React 19, Tailwind v4, Zod, shared design-system package</td></tr>
+        <tr><td>Auth</td><td class="desc">Self-hosted — argon2id, RFC-6238 TOTP (mandatory), <code>jose</code>-signed cookies, DB-backed revocable sessions</td></tr>
+        <tr><td>Marketing site</td><td class="desc">Astro 4, Cloudflare Workers</td></tr>
+        <tr><td>Automation</td><td class="desc">Self-hosted n8n (queue mode + worker), ~38 versioned workflows</td></tr>
+        <tr><td>Scripting</td><td class="desc">PowerShell 5.1 (no external modules, .NET via <code>Add-Type</code>), Microsoft Graph, Exchange Online</td></tr>
+        <tr><td>Data</td><td class="desc">PostgreSQL 16 + pgaudit, dbmate migrations, TLS with a pinned internal CA</td></tr>
+        <tr><td>Infra</td><td class="desc">Docker Compose, nginx, Azure (VMs, Key Vault, Automation, Arc, managed identities), WireGuard</td></tr>
+        <tr><td>CI/CD</td><td class="desc">GitHub Actions on a self-hosted in-VNet runner, registry-free deploys</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section>
+  <h2>Scale</h2>
+  <div class="stats">
+    <div class="stat"><b>~22k</b><span>lines of code</span></div>
+    <div class="stat"><b>47</b><span>DB migrations</span></div>
+    <div class="stat"><b>~38</b><span>workflows</span></div>
+    <div class="stat"><b>61</b><span>nodes, largest</span></div>
+    <div class="stat"><b>8</b><span>CI pipelines</span></div>
+    <div class="stat"><b>3</b><span>deployed apps</span></div>
+  </div>
+</section>
+
+<section>
+  <h2>A note on the source</h2>
+  <p>The implementation repository is private and stays that way — it contains live infrastructure configuration, tenant identifiers, database hardening rules, and security audit findings for a running production environment. This page documents the architecture and the reasoning behind it.</p>
+  <p class="tight">Happy to walk through any part of it in detail.</p>
+</section>
+
+<footer>David, trading as Kahaso — Melbourne, Australia.</footer>
+
+</div>
+
+<script type="module">
+import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+mermaid.initialize({
+  startOnLoad: true,
+  theme: dark ? 'dark' : 'default',
+  themeVariables: { fontFamily: 'ui-sans-serif, system-ui, sans-serif' },
+});
+</script>
+</body>
+</html>
